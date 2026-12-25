@@ -7,82 +7,58 @@
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <div class="game-shell">
-    <header class="hud" aria-label="Surveyor HUD">
-      <div class="hud-brand">
-        <span class="brass-gem"></span>
-        <div>
-          <h1>G0632: MONSOON HYPSOMETER</h1>
-          <span id="stageLabel" class="stage-subtitle">STAGE 1 — UPPER MONSOON TERRACES</span>
+  <div id="game-container">
+    <canvas id="gameCanvas" width="1024" height="600"></canvas>
+
+    <!-- Top HUD -->
+    <div id="hud" class="hidden">
+      <div class="hud-left">
+        <span id="stage-label" class="badge">STAGE 1</span>
+        <span id="stage-title" class="hud-title">Upper Monsoon Terraces</span>
+      </div>
+      <div class="hud-center">
+        <div class="reading-pill">
+          <span class="label">ELEV:</span>
+          <span id="hud-elev">-- m</span>
+        </div>
+        <div class="reading-pill">
+          <span class="label">Δh LOG:</span>
+          <span id="hud-delta">None</span>
         </div>
       </div>
-
-      <div class="hud-stats">
-        <div class="stat-pill">
-          <span class="stat-label">ELEVATION</span>
-          <span id="elevValue" class="stat-value">142 m</span>
-        </div>
-        <div class="stat-pill">
-          <span class="stat-label">PRESSURE</span>
-          <span id="pressValue" class="stat-value">996.2 hPa</span>
-        </div>
-        <div class="stat-pill">
-          <span class="stat-label">DELTA (Δh)</span>
-          <span id="deltaValue" class="stat-value">-- m</span>
-        </div>
-        <div class="stat-pill">
-          <span class="stat-label">SLUICES</span>
-          <span id="sluiceValue" class="stat-value">0 / 1</span>
-        </div>
+      <div class="hud-right">
+        <button id="btn-audio" class="icon-btn" title="Toggle Sound">🔊</button>
+        <button id="btn-reset" class="icon-btn" title="Restart Stage">↺</button>
       </div>
-    </header>
+    </div>
 
-    <main class="stage">
-      <canvas id="gameCanvas" width="960" height="580"></canvas>
+    <!-- Bottom Controls Hint -->
+    <div id="controls-bar" class="hidden">
+      <span><b>A / D</b> or <b>← / →</b> Move</span>
+      <span><b>W / Space</b> Jump</span>
+      <span><b>E</b> Measure / Interact</span>
+      <span><b>Mouse</b> Rotate Puzzle Rings</span>
+    </div>
 
-      <!-- Prompt toast for nearby interactables -->
-      <div id="interactPrompt" class="interact-prompt hidden">
-        Press <kbd>E</kbd> to interact
+    <!-- Title / Stage / Victory Overlay -->
+    <div id="overlay" class="overlay">
+      <div class="overlay-card">
+        <div class="eyebrow">FIELD SURVEYOR LOG // G0632</div>
+        <h1 id="overlay-title">Monsoon Hypsometer</h1>
+        <p id="overlay-desc">
+          Hillside paddy terraces are flooding under the monsoon. Use your brass hypsometer
+          to measure elevation differences across barometric tubes and vertical shafts,
+          align the mechanical puzzle rings, and operate the sluice gates.
+        </p>
+        <button id="overlay-btn" class="primary-btn">Begin Survey (Stage 1)</button>
       </div>
-
-      <!-- Field Log / Objective Banner -->
-      <div id="objectiveBanner" class="objective-banner">
-        Objective: Measure both Barometric Tubes to find Δh, then calibrate the Puzzle Ring.
-      </div>
-
-      <!-- Mechanical Puzzle Ring Modal -->
-      <div id="ringModal" class="overlay hidden" role="dialog" aria-label="Mechanical Puzzle Ring">
-        <div class="overlay-card ring-card">
-          <h2>MECHANICAL PUZZLE RING</h2>
-          <p id="ringHint" class="ring-hint">Align the brass rings to match the measured elevation difference (Δh).</p>
-          <canvas id="ringCanvas" width="320" height="320"></canvas>
-          <div class="ring-controls">
-            <button id="ringPrevBtn" class="btn-secondary" type="button">▲ Outer/Inner</button>
-            <button id="ringLeftBtn" class="btn-secondary" type="button">⟲ Rotate -</button>
-            <button id="ringRightBtn" class="btn-secondary" type="button">⟳ Rotate +</button>
-            <button id="ringCloseBtn" class="btn-secondary" type="button">Close (Esc)</button>
-          </div>
-        </div>
-      </div>
-
-      <!-- Start / Stage Clear / Victory Overlay -->
-      <div id="overlay" class="overlay">
-        <div class="overlay-card">
-          <h2 id="overlayTitle">G0632: MONSOON HYPSOMETER</h2>
-          <p id="overlaySubtitle">
-            Survey the hillside paddy terraces during the monsoon. Measure atmospheric pressure in barometric tubes, calculate elevation differences (Δh), and align the mechanical puzzle rings to operate the sluice gates.
-          </p>
-          <div class="controls-hint">
-            <span><strong>A / D</strong> or <strong>← / →</strong> Move</span>
-            <span><strong>W / Space</strong> Jump / Climb</span>
-            <span><strong>E</strong> Measure / Operate</span>
-          </div>
-          <button id="startBtn" class="btn-primary" type="button">BEGIN SURVEY</button>
-        </div>
-      </div>
-    </main>
+    </div>
   </div>
 
-  <script src="game.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/levels.js"></script>
+  <script src="js/player.js"></script>
+  <script src="js/puzzles.js"></script>
+  <script src="js/game.js"></script>
 </body>
 </html>
