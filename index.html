@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fire Truck Run</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="game-shell">
+    <header class="hud" aria-label="Game HUD">
+      <div class="hud-brand">
+        <span class="siren-dot red"></span>
+        <h1>FIRE TRUCK RUN</h1>
+        <span class="siren-dot blue"></span>
+      </div>
+      <div class="hud-stats">
+        <div class="stat-pill">
+          <span class="stat-label">SCORE</span>
+          <span id="scoreValue" class="stat-value">0</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">SPEED</span>
+          <span id="speedValue" class="stat-value">60 mph</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">LIVES</span>
+          <span id="livesValue" class="stat-value">❤️❤️❤️</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">BEST</span>
+          <span id="bestValue" class="stat-value">0</span>
+        </div>
+      </div>
+    </header>
+
+    <main class="stage">
+      <canvas id="gameCanvas" width="800" height="600"></canvas>
+
+      <div id="overlay" class="overlay">
+        <div class="overlay-card">
+          <h2 id="overlayTitle">FIRE TRUCK RUN</h2>
+          <p id="overlaySubtitle">Race through the city streets, dodge traffic, and collect water drops!</p>
+          <div class="controls-hint">
+            <span><strong>← / →</strong> or <strong>A / D</strong> Steer</span>
+            <span><strong>↑ / W</strong> Boost</span>
+            <span><strong>↓ / S</strong> Brake</span>
+          </div>
+          <button id="startBtn" class="btn-primary" type="button">START RUN</button>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
