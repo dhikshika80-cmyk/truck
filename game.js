@@ -205,6 +205,7 @@
   let highScore = Number(localStorage.getItem(HIGH_SCORE_KEY) || 0);
   let levelTime = 0;
   let dockTimer = 0;
+  let dockFeedback = "";
   let failReason = "";
   let lastLevelBreakdown = null;
 
@@ -234,6 +235,7 @@
     particles = [];
     levelTime = 0;
     dockTimer = 0;
+    dockFeedback = "";
     failReason = "";
   }
 
@@ -461,6 +463,7 @@
       const rotOk = Math.abs(ship.angVel) <= MAX_SAFE_ANG_VEL;
 
       if (speedOk && angleOk && rotOk) {
+        dockFeedback = "";
         dockTimer += dt;
         if (dockTimer >= DOCK_HOLD_TIME) {
           completeLevel();
@@ -468,6 +471,13 @@
         }
       } else {
         dockTimer = 0;
+        if (!speedOk) {
+          dockFeedback = `SLOW DOWN! (${speed.toFixed(1)} > ${MAX_SAFE_SPEED} px/s)`;
+        } else if (!angleOk) {
+          dockFeedback = `ALIGN ANGLE! (${Math.round((angleErr * 180) / Math.PI)}° > 12°)`;
+        } else {
+          dockFeedback = "STABILIZE ROTATION!";
+        }
         if (speed > MAX_SAFE_SPEED * 1.85) {
           triggerGameOver("Hard impact at docking port! Approach slower.");
           return;
@@ -475,6 +485,7 @@
       }
     } else {
       dockTimer = 0;
+      dockFeedback = "";
       if (distToStation < station.radius + SHIP_RADIUS - 3) {
         triggerGameOver("Collided with station hull.");
         return;
@@ -888,10 +899,10 @@
     ctx.fillStyle = "#94a3b8";
     ctx.fillText(`TIME : ${levelTime.toFixed(1)}s`, W - 182, 58);
 
-    // Docking lock progress bar
+    // Docking lock progress bar or helpful rejection feedback
     if (dockTimer > 0) {
       const pct = Math.min(1, dockTimer / DOCK_HOLD_TIME);
-      ctx.fillStyle = "rgba(16, 185, 129, 0.9)";
+      ctx.fillStyle = "rgba(16, 185, 129, 0.95)";
       ctx.font = "bold 14px Consolas, monospace";
       ctx.textAlign = "center";
       ctx.fillText("DOCKING LOCK ENGAGED...", W / 2, 42);
@@ -899,6 +910,12 @@
       ctx.fillRect(W / 2 - 110, 52, 220, 10);
       ctx.fillStyle = "#34d399";
       ctx.fillRect(W / 2 - 110, 52, 220 * pct, 10);
+      ctx.textAlign = "left";
+    } else if (dockFeedback) {
+      ctx.fillStyle = "rgba(248, 113, 113, 0.95)";
+      ctx.font = "bold 14px Consolas, monospace";
+      ctx.textAlign = "center";
+      ctx.fillText(`DOCKING BLOCKED: ${dockFeedback}`, W / 2, 42);
       ctx.textAlign = "left";
     }
   }
