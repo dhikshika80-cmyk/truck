@@ -571,7 +571,17 @@
       }
     } else {
       dockTimer = 0;
-      dockFeedback = "";
+      if (distToPort <= 140) {
+        if (relSpeed > MAX_SAFE_SPEED) {
+          dockFeedback = `APPROACH TOO FAST! (${relSpeed.toFixed(1)} > ${MAX_SAFE_SPEED} px/s)`;
+        } else if (angleErr > MAX_SAFE_ANGLE) {
+          dockFeedback = `CORRECT ANGLE! (${Math.round((angleErr * 180) / Math.PI)}° > 12°)`;
+        } else {
+          dockFeedback = "";
+        }
+      } else {
+        dockFeedback = "";
+      }
       if (distToStation < station.radius + SHIP_RADIUS - 3) {
         triggerGameOver("Collided with station hull.");
         return;
