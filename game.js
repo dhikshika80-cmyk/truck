@@ -653,30 +653,131 @@
 
   function drawShip() {
     if (!ship) return;
+
+    const thrustForward = gameState === STATE.PLAYING && (keys["KeyW"] || keys["ArrowUp"]) && ship.fuel > 0;
+    const thrustRetro = gameState === STATE.PLAYING && (keys["KeyS"] || keys["ArrowDown"]) && ship.fuel > 0;
+    const rotLeft = gameState === STATE.PLAYING && (keys["KeyA"] || keys["ArrowLeft"]) && ship.fuel > 0;
+    const rotRight = gameState === STATE.PLAYING && (keys["KeyD"] || keys["ArrowRight"]) && ship.fuel > 0;
+    const braking = gameState === STATE.PLAYING && keys["Space"] && ship.fuel > 0;
+
     ctx.save();
     ctx.translate(ship.x, ship.y);
     ctx.rotate(ship.angle);
 
-    // Ship hull (sleek delta)
-    ctx.fillStyle = "#e2e8f0";
-    ctx.strokeStyle = "#38bdf8";
-    ctx.lineWidth = 2;
+    // Main engine thruster flame
+    if (thrustForward) {
+      const flicker = 14 + Math.random() * 8;
+      const flameGrad = ctx.createLinearGradient(-12, 0, -12 - flicker, 0);
+      flameGrad.addColorStop(0, "#ffffff");
+      flameGrad.addColorStop(0.35, "#38bdf8");
+      flameGrad.addColorStop(1, "rgba(56, 189, 248, 0)");
+      ctx.fillStyle = flameGrad;
+      ctx.beginPath();
+      ctx.moveTo(-12, -4.5);
+      ctx.lineTo(-12 - flicker, 0);
+      ctx.lineTo(-12, 4.5);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Retro thruster jets (nose)
+    if (thrustRetro) {
+      ctx.fillStyle = "rgba(251, 191, 36, 0.85)";
+      ctx.beginPath();
+      ctx.moveTo(15, -3);
+      ctx.lineTo(24 + Math.random() * 4, -5);
+      ctx.lineTo(15, -1);
+      ctx.moveTo(15, 3);
+      ctx.lineTo(24 + Math.random() * 4, 5);
+      ctx.lineTo(15, 1);
+      ctx.fill();
+    }
+
+    // RCS rotational puffs
+    if (rotLeft) {
+      ctx.fillStyle = "rgba(165, 243, 252, 0.8)";
+      ctx.beginPath();
+      ctx.arc(8, 7, 3 + Math.random() * 1.5, 0, Math.PI * 2);
+      ctx.arc(-8, -7, 3 + Math.random() * 1.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    if (rotRight) {
+      ctx.fillStyle = "rgba(165, 243, 252, 0.8)";
+      ctx.beginPath();
+      ctx.arc(8, -7, 3 + Math.random() * 1.5, 0, Math.PI * 2);
+      ctx.arc(-8, 7, 3 + Math.random() * 1.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Brake halo
+    if (braking) {
+      ctx.strokeStyle = "rgba(147, 197, 253, 0.45)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, 19, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Rear engine nozzle
+    ctx.fillStyle = "#334155";
+    ctx.fillRect(-14, -5, 5, 10);
+
+    // Wing fins
+    ctx.fillStyle = "#1e3a8a";
+    ctx.strokeStyle = "#60a5fa";
+    ctx.lineWidth = 1.2;
     ctx.beginPath();
-    ctx.moveTo(16, 0);
-    ctx.lineTo(-12, -10);
-    ctx.lineTo(-7, 0);
-    ctx.lineTo(-12, 10);
+    ctx.moveTo(-2, -6);
+    ctx.lineTo(-13, -13);
+    ctx.lineTo(-10, -5);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
 
-    // Cockpit visor
-    ctx.fillStyle = "#0ea5e9";
     ctx.beginPath();
-    ctx.moveTo(8, 0);
-    ctx.lineTo(0, -4);
-    ctx.lineTo(0, 4);
+    ctx.moveTo(-2, 6);
+    ctx.lineTo(-13, 13);
+    ctx.lineTo(-10, 5);
     ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Main spacecraft fuselage
+    const hullGrad = ctx.createLinearGradient(-12, -8, 16, 8);
+    hullGrad.addColorStop(0, "#94a3b8");
+    hullGrad.addColorStop(0.5, "#e2e8f0");
+    hullGrad.addColorStop(1, "#cbd5e1");
+    ctx.fillStyle = hullGrad;
+    ctx.strokeStyle = "#38bdf8";
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(17, 0);
+    ctx.lineTo(4, -7);
+    ctx.lineTo(-11, -7);
+    ctx.lineTo(-9, 0);
+    ctx.lineTo(-11, 7);
+    ctx.lineTo(4, 7);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Cockpit canopy
+    const canopyGrad = ctx.createLinearGradient(0, -4, 10, 4);
+    canopyGrad.addColorStop(0, "#0284c7");
+    canopyGrad.addColorStop(1, "#67e8f9");
+    ctx.fillStyle = canopyGrad;
+    ctx.beginPath();
+    ctx.moveTo(10, 0);
+    ctx.lineTo(1, -3.5);
+    ctx.lineTo(-2, 0);
+    ctx.lineTo(1, 3.5);
+    ctx.closePath();
+    ctx.fill();
+
+    // Nose docking probe tip
+    ctx.fillStyle = "#34d399";
+    ctx.beginPath();
+    ctx.arc(17, 0, 2, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.restore();
