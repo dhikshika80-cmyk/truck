@@ -124,14 +124,17 @@
       shipStart: { x: 130, y: 150, vx: 18, vy: 10, angle: 0.3, fuel: 95 },
       station: {
         x: 740,
-        y: 350,
-        radius: 56,
+        y: 340,
+        baseY: 340,
+        oscAmp: 42,
+        oscSpeed: 0.75,
+        radius: 58,
         angle: 2.4,
         rotSpeed: 0.24, // rad/s
         vx: 0,
         vy: 0,
-        portOffset: 66,
-        portRadius: 23
+        portOffset: 68,
+        portRadius: 18
       },
       hazards: [
         { x: 420, y: 210, r: 24, vx: 0, vy: 22, minY: 120, maxY: 360 },
@@ -381,8 +384,13 @@
 
     levelTime += dt;
 
-    // Rotate station
+    // Rotate & shift station (Level 2 shifting platform)
     station.angle = normalizeAngle(station.angle + station.rotSpeed * dt);
+    if (station.oscAmp) {
+      const prevY = station.y;
+      station.y = station.baseY + Math.sin(levelTime * station.oscSpeed) * station.oscAmp;
+      station.vy = (station.y - prevY) / Math.max(dt, 0.001);
+    }
 
     // Update hazards
     for (const h of hazards) {
@@ -555,11 +563,12 @@
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, W, H);
 
-    // Atmospheric nebula clouds (blue, purple, cyan)
+    // Atmospheric nebula clouds (blue, purple, cyan — deeper purple/magenta in Level 2)
+    const isLvl2 = currentLevelIdx === 1 && gameState !== STATE.MENU;
     const nebulae = [
-      { x: W * 0.22, y: H * 0.28, r: 320, c0: "rgba(109, 40, 217, 0.16)", c1: "rgba(109, 40, 217, 0)" },
-      { x: W * 0.74, y: H * 0.34, r: 380, c0: "rgba(14, 165, 233, 0.15)", c1: "rgba(14, 165, 233, 0)" },
-      { x: W * 0.52, y: H * 0.78, r: 300, c0: "rgba(34, 211, 238, 0.10)", c1: "rgba(34, 211, 238, 0)" }
+      { x: W * 0.22, y: H * 0.28, r: 320, c0: isLvl2 ? "rgba(147, 51, 234, 0.22)" : "rgba(109, 40, 217, 0.16)", c1: "rgba(109, 40, 217, 0)" },
+      { x: W * 0.74, y: H * 0.34, r: 380, c0: isLvl2 ? "rgba(219, 39, 119, 0.14)" : "rgba(14, 165, 233, 0.15)", c1: "rgba(14, 165, 233, 0)" },
+      { x: W * 0.52, y: H * 0.78, r: 300, c0: isLvl2 ? "rgba(56, 189, 248, 0.12)" : "rgba(34, 211, 238, 0.10)", c1: "rgba(34, 211, 238, 0)" }
     ];
     for (const n of nebulae) {
       const grad = ctx.createRadialGradient(n.x, n.y, 20, n.x, n.y, n.r);
@@ -680,12 +689,24 @@
 
     // Main octagonal/circular hull
     ctx.fillStyle = "#1e293b";
-    ctx.strokeStyle = "#64748b";
+    ctx.strokeStyle = currentLevelIdx === 1 ? "#a855f7" : "#64748b";
     ctx.lineWidth = 2.5;
     ctx.beginPath();
     ctx.arc(0, 0, station.radius, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
+
+    // Secondary structural booms for Level 2
+    if (currentLevelIdx === 1) {
+      ctx.strokeStyle = "#7c3aed";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(-station.radius, 0);
+      ctx.lineTo(-station.radius - 22, 0);
+      ctx.stroke();
+      ctx.fillStyle = "#312e81";
+      ctx.fillRect(-station.radius - 30, -14, 10, 28);
+    }
 
     // Inner core ring
     ctx.strokeStyle = "#334155";
