@@ -198,6 +198,35 @@
     keys[e.code] = false;
   });
 
+  canvas.addEventListener("click", (e) => {
+    if (gameState === STATE.PLAYING || !activeButtonRect) return;
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = W / rect.width;
+    const scaleY = H / rect.height;
+    const mx = (e.clientX - rect.left) * scaleX;
+    const my = (e.clientY - rect.top) * scaleY;
+    const b = activeButtonRect;
+    if (mx >= b.x && mx <= b.x + b.w && my >= b.y && my <= b.y + b.h) {
+      sfx.init();
+      if (gameState === STATE.MENU) {
+        totalScore = 0;
+        loadLevel(0);
+        gameState = STATE.PLAYING;
+      } else if (gameState === STATE.LEVEL_COMPLETE) {
+        if (currentLevelIdx + 1 < LEVELS.length) {
+          loadLevel(currentLevelIdx + 1);
+          gameState = STATE.PLAYING;
+        } else {
+          gameState = STATE.VICTORY;
+        }
+      } else if (gameState === STATE.GAME_OVER || gameState === STATE.VICTORY) {
+        totalScore = 0;
+        loadLevel(0);
+        gameState = STATE.PLAYING;
+      }
+    }
+  });
+
   // Mutable game state
   let gameState = STATE.MENU;
   let currentLevelIdx = 0;
@@ -208,6 +237,8 @@
   let dockFeedback = "";
   let failReason = "";
   let lastLevelBreakdown = null;
+  let dockAnim = null;
+  let activeButtonRect = null;
 
   let ship = null;
   let station = null;
@@ -300,15 +331,26 @@
       fuelBonus,
       precisionBonus: speedPrecision + anglePrecision,
       timeBonus,
-      levelScore
+      levelScore,
+      completionTime: levelTime.toFixed(1)
     };
 
-    // Snap ship cleanly to port
-    ship.x = port.x;
-    ship.y = port.y;
+    // Start docking animation: glide into port & emit lock sparks
+    dockAnim = {
+      active: true,
+      t: 0,
+      duration: 0.55,
+      startX: ship.x,
+      startY: ship.y,
+      startAngle: ship.angle,
+      targetX: port.x,
+      targetY: port.y,
+      targetAngle
+    };
     ship.vx = 0;
     ship.vy = 0;
     ship.angVel = 0;
+    spawnParticles(port.x, port.y, 0, 0, "#34d399", 24, 0.7, 3);
 
     sfx.dockSuccess();
     gameState = STATE.LEVEL_COMPLETE;
@@ -322,6 +364,17 @@
       p.y += p.vy * dt;
       p.life -= dt;
       if (p.life <= 0) particles.splice(i, 1);
+    }
+
+    // Update docking animation during LEVEL_COMPLETE
+    if (gameState === STATE.LEVEL_COMPLETE && dockAnim && dockAnim.active) {
+      dockAnim.t = Math.min(1, dockAnim.t + dt / dockAnim.duration);
+      const ease = 1 - Math.pow(1 - dockAnim.t, 3);
+      ship.x = dockAnim.startX + (dockAnim.targetX - dockAnim.startX) * ease;
+      ship.y = dockAnim.startY + (dockAnim.targetY - dockAnim.startY) * ease;
+      const diff = normalizeAngle(dockAnim.targetAngle - dockAnim.startAngle);
+      ship.angle = normalizeAngle(dockAnim.startAngle + diff * ease);
+      if (dockAnim.t >= 1) dockAnim.active = false;
     }
 
     if (gameState !== STATE.PLAYING) return;
@@ -948,7 +1001,20 @@
 
     ctx.fillStyle = "#f8fafc";
     ctx.font = "bold 15px Consolas, monospace";
-    ctx.fillText(promptText, W / 2, by + boxH - 34);
+    ctx.fillText(promptText, W / 2, by + boxH - 64);
+
+    // Clickable action button
+    const btnW = 240;
+    const btnH = 36;
+    const btnX = W / 2 - btnW / 2;
+    const btnY = by + boxH - 50;
+    activeButtonRect = { x: btnX, y: btnY, w: btnW, h: btnH };
+
+    ctx.fillStyle = accent;
+    ctx.fillRect(btnX, btnY, btnW, btnH);
+    ctx.fillStyle = "#040812";
+    ctx.font = "bold 14px Consolas, monospace";
+    ctx.fillText(promptText.replace("Press ENTER or SPACE to ", "").toUpperCase(), W / 2, btnY + 23);
     ctx.textAlign = "left";
   }
 
@@ -982,13 +1048,13 @@
       drawOverlay(
         "DOCKING SUCCESSFUL",
         [
-          `Sector: ${b.levelName}`,
+          `Sector: ${b.levelName}  |  Time: ${b.completionTime}s`,
           `Base: +${b.base}  |  Fuel: +${b.fuelBonus}`,
-          `Precision: +${b.precisionBonus}  |  Time: +${b.timeBonus}`,
-          `Level Score: ${b.levelScore}  |  Total: ${totalScore}`
+          `Precision: +${b.precisionBonus}  |  Time Bonus: +${b.timeBonus}`,
+          `Docking Score: ${b.levelScore}  |  Total: ${totalScore}`
         ],
         currentLevelIdx + 1 < LEVELS.length
-          ? "Press ENTER or SPACE for Level 2"
+          ? "Press ENTER or SPACE to Proceed to Level 2"
           : "Press ENTER or SPACE to Continue",
         "#34d399"
       );
