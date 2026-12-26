@@ -142,6 +142,7 @@
         { x: 320, y: 390, r: 19, vx: 15, vy: 0, minX: 250, maxX: 430 }
       ],
       parTime: 45,
+      timeLimit: 60,
       baseScore: 1800
     }
   ];
@@ -236,6 +237,7 @@
   let totalScore = 0;
   let highScore = Number(localStorage.getItem(HIGH_SCORE_KEY) || 0);
   let levelTime = 0;
+  let timeRemaining = null;
   let dockTimer = 0;
   let dockFeedback = "";
   let failReason = "";
@@ -268,6 +270,7 @@
     hazards = def.hazards.map((h) => ({ ...h }));
     particles = [];
     levelTime = 0;
+    timeRemaining = def.timeLimit || null;
     dockTimer = 0;
     dockFeedback = "";
     failReason = "";
@@ -383,6 +386,14 @@
     if (gameState !== STATE.PLAYING) return;
 
     levelTime += dt;
+    if (timeRemaining !== null) {
+      timeRemaining -= dt;
+      if (timeRemaining <= 0) {
+        timeRemaining = 0;
+        triggerGameOver("Mission time expired before docking!");
+        return;
+      }
+    }
 
     // Rotate & shift station (Level 2 shifting platform)
     station.angle = normalizeAngle(station.angle + station.rotSpeed * dt);
@@ -973,6 +984,26 @@
     ctx.font = "12px Consolas, monospace";
     ctx.fillStyle = "#94a3b8";
     ctx.fillText(`TIME : ${levelTime.toFixed(1)}s`, W - 182, 58);
+
+    // Prominent Level 2 countdown timer HUD with low-time warning
+    if (timeRemaining !== null) {
+      const isLow = timeRemaining <= 15;
+      const pulse = isLow ? 0.55 + 0.45 * Math.sin(performance.now() * 0.012) : 1;
+      ctx.fillStyle = isLow ? `rgba(127, 29, 29, ${(0.75 * pulse).toFixed(2)})` : "rgba(8, 15, 30, 0.85)";
+      ctx.strokeStyle = isLow ? `rgba(248, 113, 113, ${pulse.toFixed(2)})` : "rgba(56, 189, 248, 0.45)";
+      ctx.lineWidth = isLow ? 2 : 1;
+      ctx.fillRect(W / 2 - 95, 14, 190, 42);
+      ctx.strokeRect(W / 2 - 95, 14, 190, 42);
+
+      ctx.textAlign = "center";
+      ctx.fillStyle = isLow ? "#fecaca" : "#67e8f9";
+      ctx.font = "bold 11px Consolas, monospace";
+      ctx.fillText(isLow ? "⚠ TIME CRITICAL" : "DOCKING COUNTDOWN", W / 2, 29);
+      ctx.fillStyle = isLow ? "#f87171" : "#f8fafc";
+      ctx.font = "bold 17px Consolas, monospace";
+      ctx.fillText(`${timeRemaining.toFixed(1)}s`, W / 2, 49);
+      ctx.textAlign = "left";
+    }
 
     // Docking lock progress bar or helpful rejection feedback
     if (dockTimer > 0) {
