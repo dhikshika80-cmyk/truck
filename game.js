@@ -1,0 +1,776 @@
+(() => {
+  const canvas = document.getElementById("gameCanvas");
+  const ctx = canvas.getContext("2d");
+  const muteBtn = document.getElementById("mute-btn");
+
+  const W = canvas.width;
+  const H = canvas.height;
+
+  // Game states
+  const STATE = {
+    MENU: "MENU",
+    PLAYING: "PLAYING",
+    LEVEL_COMPLETE: "LEVEL_COMPLETE",
+    GAME_OVER: "GAME_OVER",
+    VICTORY: "VICTORY"
+  };
+
+  // Physics & docking constants
+  const SHIP_RADIUS = 13;
+  const MAIN_THRUST = 155;       // px/s^2
+  const RETRO_THRUST = 85;       // px/s^2
+  const ROT_ACCEL = 4.2;         // rad/s^2
+  const ROT_DAMPING = 2.6;       // angular damping when not rotating
+  const BRAKE_DAMPING = 2.8;     // RCS brake damping
+  const MAX_SAFE_SPEED = 28;     // px/s
+  const MAX_SAFE_ANGLE = 0.22;   // ~12.6 degrees
+  const MAX_SAFE_ANG_VEL = 0.6;  // rad/s
+  const DOCK_HOLD_TIME = 0.65;   // seconds inside port to lock dock
+
+  const HIGH_SCORE_KEY = "g0694_orbital_docking_highscore";
+
+  // Audio synthesizer (Web Audio API)
+  class SoundFX {
+    constructor() {
+      this.ctx = null;
+      this.muted = false;
+      this.lastThrustAt = 0;
+    }
+
+    init() {
+      if (!this.ctx) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (AudioCtx) this.ctx = new AudioCtx();
+      }
+      if (this.ctx && this.ctx.state === "suspended") {
+        this.ctx.resume();
+      }
+    }
+
+    toggleMute() {
+      this.muted = !this.muted;
+      muteBtn.textContent = this.muted ? "🔇" : "🔊";
+    }
+
+    playTone(freq, duration, type = "sine", gainVal = 0.08, slideTo = null) {
+      if (this.muted || !this.ctx) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      if (slideTo) {
+        osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
+      }
+      gain.gain.setValueAtTime(gainVal, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + duration);
+    }
+
+    thrust() {
+      const now = performance.now();
+      if (now - this.lastThrustAt < 65) return;
+      this.lastThrustAt = now;
+      this.playTone(95 + Math.random() * 25, 0.07, "sawtooth", 0.025, 60);
+    }
+
+    dockSuccess() {
+      this.playTone(440, 0.12, "triangle", 0.1);
+      setTimeout(() => this.playTone(660, 0.15, "triangle", 0.1), 110);
+      setTimeout(() => this.playTone(880, 0.25, "triangle", 0.12), 230);
+    }
+
+    crash() {
+      this.playTone(140, 0.45, "sawtooth", 0.16, 32);
+    }
+  }
+
+  const sfx = new SoundFX();
+  muteBtn.addEventListener("click", () => {
+    sfx.init();
+    sfx.toggleMute();
+  });
+
+  // Level definitions
+  const LEVELS = [
+    {
+      id: 1,
+      name: "ORBITAL OUTPOST ALPHA",
+      subtitle: "Stationary Relay — Match velocity & align with the green docking port",
+      shipStart: { x: 150, y: 500, vx: 12, vy: -8, angle: -0.4, fuel: 100 },
+      station: {
+        x: 760,
+        y: 230,
+        radius: 52,
+        angle: Math.PI, // Docking port faces left-ish
+        rotSpeed: 0,
+        vx: 0,
+        vy: 0,
+        portOffset: 62,
+        portRadius: 24
+      },
+      hazards: [],
+      parTime: 35,
+      baseScore: 1000
+    },
+    {
+      id: 2,
+      name: "ROTATING RELAY STATION",
+      subtitle: "Rotating Port & Debris Field — Match the rotating port angle!",
+      shipStart: { x: 130, y: 150, vx: 18, vy: 10, angle: 0.3, fuel: 95 },
+      station: {
+        x: 740,
+        y: 350,
+        radius: 56,
+        angle: 2.4,
+        rotSpeed: 0.24, // rad/s
+        vx: 0,
+        vy: 0,
+        portOffset: 66,
+        portRadius: 23
+      },
+      hazards: [
+        { x: 420, y: 210, r: 24, vx: 0, vy: 22, minY: 120, maxY: 360 },
+        { x: 520, y: 450, r: 28, vx: 0, vy: -26, minY: 260, maxY: 540 },
+        { x: 320, y: 390, r: 19, vx: 15, vy: 0, minX: 250, maxX: 430 }
+      ],
+      parTime: 45,
+      baseScore: 1800
+    }
+  ];
+
+  // Starfield
+  const stars = Array.from({ length: 140 }, () => ({
+    x: Math.random() * W,
+    y: Math.random() * H,
+    r: Math.random() * 1.6 + 0.4,
+    alpha: Math.random() * 0.65 + 0.25,
+    twinkle: Math.random() * 2 + 0.5
+  }));
+
+  // Input state
+  const keys = {};
+  window.addEventListener("keydown", (e) => {
+    if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code)) {
+      e.preventDefault();
+    }
+    keys[e.code] = true;
+    sfx.init();
+
+    if (e.code === "KeyR" && gameState === STATE.PLAYING) {
+      loadLevel(currentLevelIdx);
+    } else if (e.code === "Enter" || e.code === "Space") {
+      if (gameState === STATE.MENU) {
+        totalScore = 0;
+        loadLevel(0);
+        gameState = STATE.PLAYING;
+      } else if (gameState === STATE.LEVEL_COMPLETE) {
+        if (currentLevelIdx + 1 < LEVELS.length) {
+          loadLevel(currentLevelIdx + 1);
+          gameState = STATE.PLAYING;
+        } else {
+          gameState = STATE.VICTORY;
+        }
+      } else if (gameState === STATE.GAME_OVER || gameState === STATE.VICTORY) {
+        totalScore = 0;
+        loadLevel(0);
+        gameState = STATE.PLAYING;
+      }
+    }
+  });
+
+  window.addEventListener("keyup", (e) => {
+    keys[e.code] = false;
+  });
+
+  // Mutable game state
+  let gameState = STATE.MENU;
+  let currentLevelIdx = 0;
+  let totalScore = 0;
+  let highScore = Number(localStorage.getItem(HIGH_SCORE_KEY) || 0);
+  let levelTime = 0;
+  let dockTimer = 0;
+  let failReason = "";
+  let lastLevelBreakdown = null;
+
+  let ship = null;
+  let station = null;
+  let hazards = [];
+  let particles = [];
+
+  function loadLevel(idx) {
+    currentLevelIdx = idx;
+    const def = LEVELS[idx];
+    ship = {
+      x: def.shipStart.x,
+      y: def.shipStart.y,
+      vx: def.shipStart.vx,
+      vy: def.shipStart.vy,
+      angle: def.shipStart.angle,
+      angVel: 0,
+      fuel: def.shipStart.fuel,
+      maxFuel: def.shipStart.fuel
+    };
+    station = { ...def.station };
+    hazards = def.hazards.map((h) => ({ ...h }));
+    particles = [];
+    levelTime = 0;
+    dockTimer = 0;
+    failReason = "";
+  }
+
+  function normalizeAngle(a) {
+    while (a > Math.PI) a -= Math.PI * 2;
+    while (a < -Math.PI) a += Math.PI * 2;
+    return a;
+  }
+
+  function spawnParticles(x, y, vx, vy, color, count = 2, life = 0.45, size = 2.5) {
+    for (let i = 0; i < count; i++) {
+      const spread = 0.45;
+      particles.push({
+        x,
+        y,
+        vx: vx + (Math.random() - 0.5) * 45 * spread,
+        vy: vy + (Math.random() - 0.5) * 45 * spread,
+        life,
+        maxLife: life,
+        color,
+        size: size + Math.random() * 1.5
+      });
+    }
+  }
+
+  function getPortPosition() {
+    return {
+      x: station.x + Math.cos(station.angle) * station.portOffset,
+      y: station.y + Math.sin(station.angle) * station.portOffset
+    };
+  }
+
+  function triggerGameOver(reason) {
+    failReason = reason;
+    gameState = STATE.GAME_OVER;
+    sfx.crash();
+    spawnParticles(ship.x, ship.y, 0, 0, "#ff6b4a", 36, 0.9, 4);
+  }
+
+  function completeLevel() {
+    const def = LEVELS[currentLevelIdx];
+    const port = getPortPosition();
+    const speed = Math.hypot(ship.vx, ship.vy);
+    const targetAngle = normalizeAngle(station.angle + Math.PI);
+    const angleErr = Math.abs(normalizeAngle(ship.angle - targetAngle));
+
+    const fuelBonus = Math.round(ship.fuel * 8);
+    const speedPrecision = Math.max(0, Math.round((1 - speed / MAX_SAFE_SPEED) * 400));
+    const anglePrecision = Math.max(0, Math.round((1 - angleErr / MAX_SAFE_ANGLE) * 300));
+    const timeBonus = Math.max(0, Math.round((def.parTime - levelTime) * 15));
+    const levelScore = def.baseScore + fuelBonus + speedPrecision + anglePrecision + timeBonus;
+
+    totalScore += levelScore;
+    if (totalScore > highScore) {
+      highScore = totalScore;
+      localStorage.setItem(HIGH_SCORE_KEY, String(highScore));
+    }
+
+    lastLevelBreakdown = {
+      levelName: def.name,
+      base: def.baseScore,
+      fuelBonus,
+      precisionBonus: speedPrecision + anglePrecision,
+      timeBonus,
+      levelScore
+    };
+
+    // Snap ship cleanly to port
+    ship.x = port.x;
+    ship.y = port.y;
+    ship.vx = 0;
+    ship.vy = 0;
+    ship.angVel = 0;
+
+    sfx.dockSuccess();
+    gameState = STATE.LEVEL_COMPLETE;
+  }
+
+  function update(dt) {
+    // Update particles even on game over
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.life -= dt;
+      if (p.life <= 0) particles.splice(i, 1);
+    }
+
+    if (gameState !== STATE.PLAYING) return;
+
+    levelTime += dt;
+
+    // Rotate station
+    station.angle = normalizeAngle(station.angle + station.rotSpeed * dt);
+
+    // Update hazards
+    for (const h of hazards) {
+      h.x += h.vx * dt;
+      h.y += h.vy * dt;
+      if (h.minY !== undefined && (h.y < h.minY || h.y > h.maxY)) h.vy *= -1;
+      if (h.minX !== undefined && (h.x < h.minX || h.x > h.maxX)) h.vx *= -1;
+    }
+
+    // Ship controls
+    const thrustForward = keys["KeyW"] || keys["ArrowUp"];
+    const thrustRetro = keys["KeyS"] || keys["ArrowDown"];
+    const rotLeft = keys["KeyA"] || keys["ArrowLeft"];
+    const rotRight = keys["KeyD"] || keys["ArrowRight"];
+    const brake = keys["Space"];
+
+    if (ship.fuel > 0) {
+      if (rotLeft) {
+        ship.angVel -= ROT_ACCEL * dt;
+        ship.fuel = Math.max(0, ship.fuel - 3.5 * dt);
+      }
+      if (rotRight) {
+        ship.angVel += ROT_ACCEL * dt;
+        ship.fuel = Math.max(0, ship.fuel - 3.5 * dt);
+      }
+      if (thrustForward) {
+        ship.vx += Math.cos(ship.angle) * MAIN_THRUST * dt;
+        ship.vy += Math.sin(ship.angle) * MAIN_THRUST * dt;
+        ship.fuel = Math.max(0, ship.fuel - 9.5 * dt);
+        sfx.thrust();
+        const exhaustX = ship.x - Math.cos(ship.angle) * 14;
+        const exhaustY = ship.y - Math.sin(ship.angle) * 14;
+        spawnParticles(
+          exhaustX,
+          exhaustY,
+          ship.vx - Math.cos(ship.angle) * 120,
+          ship.vy - Math.sin(ship.angle) * 120,
+          "#38bdf8",
+          2,
+          0.35,
+          2.6
+        );
+      }
+      if (thrustRetro) {
+        ship.vx -= Math.cos(ship.angle) * RETRO_THRUST * dt;
+        ship.vy -= Math.sin(ship.angle) * RETRO_THRUST * dt;
+        ship.fuel = Math.max(0, ship.fuel - 6.0 * dt);
+        sfx.thrust();
+        const noseX = ship.x + Math.cos(ship.angle) * 13;
+        const noseY = ship.y + Math.sin(ship.angle) * 13;
+        spawnParticles(
+          noseX,
+          noseY,
+          ship.vx + Math.cos(ship.angle) * 80,
+          ship.vy + Math.sin(ship.angle) * 80,
+          "#fbbf24",
+          1,
+          0.25,
+          2
+        );
+      }
+      if (brake) {
+        const speed = Math.hypot(ship.vx, ship.vy);
+        if (speed > 1 || Math.abs(ship.angVel) > 0.05) {
+          ship.vx -= ship.vx * BRAKE_DAMPING * dt;
+          ship.vy -= ship.vy * BRAKE_DAMPING * dt;
+          ship.angVel -= ship.angVel * BRAKE_DAMPING * dt;
+          ship.fuel = Math.max(0, ship.fuel - 7.5 * dt);
+          spawnParticles(ship.x, ship.y, 0, 0, "#93c5fd", 1, 0.2, 1.8);
+        }
+      }
+    }
+
+    if (!rotLeft && !rotRight) {
+      ship.angVel -= ship.angVel * ROT_DAMPING * dt;
+    }
+
+    // Integrate ship motion
+    ship.angle = normalizeAngle(ship.angle + ship.angVel * dt);
+    ship.x += ship.vx * dt;
+    ship.y += ship.vy * dt;
+
+    // Out-of-bounds check
+    const margin = 40;
+    if (ship.x < -margin || ship.x > W + margin || ship.y < -margin || ship.y > H + margin) {
+      triggerGameOver("Drifted outside orbital sector bounds.");
+      return;
+    }
+
+    // Hazard collisions
+    for (const h of hazards) {
+      const d = Math.hypot(ship.x - h.x, ship.y - h.y);
+      if (d < h.r + SHIP_RADIUS - 2) {
+        triggerGameOver("Hull breached by orbital debris.");
+        return;
+      }
+    }
+
+    // Station hull & docking port checks
+    const port = getPortPosition();
+    const distToPort = Math.hypot(ship.x - port.x, ship.y - port.y);
+    const distToStation = Math.hypot(ship.x - station.x, ship.y - station.y);
+    const speed = Math.hypot(ship.vx, ship.vy);
+
+    // Ship nose should face INTO the port (opposite of station.angle)
+    const targetAngle = normalizeAngle(station.angle + Math.PI);
+    const angleErr = Math.abs(normalizeAngle(ship.angle - targetAngle));
+
+    if (distToPort <= station.portRadius) {
+      const speedOk = speed <= MAX_SAFE_SPEED;
+      const angleOk = angleErr <= MAX_SAFE_ANGLE;
+      const rotOk = Math.abs(ship.angVel) <= MAX_SAFE_ANG_VEL;
+
+      if (speedOk && angleOk && rotOk) {
+        dockTimer += dt;
+        if (dockTimer >= DOCK_HOLD_TIME) {
+          completeLevel();
+          return;
+        }
+      } else {
+        dockTimer = 0;
+        if (speed > MAX_SAFE_SPEED * 1.85) {
+          triggerGameOver("Hard impact at docking port! Approach slower.");
+          return;
+        }
+      }
+    } else {
+      dockTimer = 0;
+      if (distToStation < station.radius + SHIP_RADIUS - 3) {
+        triggerGameOver("Collided with station hull.");
+        return;
+      }
+    }
+  }
+
+  function drawBackground(timeSec) {
+    ctx.fillStyle = "#040812";
+    ctx.fillRect(0, 0, W, H);
+
+    // Subtle nebula glow
+    const grad = ctx.createRadialGradient(W * 0.72, H * 0.35, 30, W * 0.72, H * 0.35, 380);
+    grad.addColorStop(0, "rgba(30, 90, 180, 0.16)");
+    grad.addColorStop(1, "rgba(4, 8, 18, 0)");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+
+    // Stars
+    for (const s of stars) {
+      const a = s.alpha * (0.75 + 0.25 * Math.sin(timeSec * s.twinkle + s.x));
+      ctx.fillStyle = `rgba(215, 232, 255, ${a.toFixed(2)})`;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  function drawStation(timeSec) {
+    const port = getPortPosition();
+
+    // Approach corridor guide
+    ctx.save();
+    ctx.translate(port.x, port.y);
+    ctx.rotate(station.angle);
+    ctx.strokeStyle = "rgba(52, 211, 153, 0.22)";
+    ctx.setLineDash([6, 6]);
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(0, -18);
+    ctx.lineTo(130, -34);
+    ctx.moveTo(0, 18);
+    ctx.lineTo(130, 34);
+    ctx.stroke();
+    ctx.restore();
+
+    // Station body
+    ctx.save();
+    ctx.translate(station.x, station.y);
+    ctx.rotate(station.angle);
+
+    // Solar panels
+    ctx.fillStyle = "#14294a";
+    ctx.strokeStyle = "#38bdf8";
+    ctx.lineWidth = 1.5;
+    ctx.fillRect(-16, -station.radius - 42, 32, 36);
+    ctx.strokeRect(-16, -station.radius - 42, 32, 36);
+    ctx.fillRect(-16, station.radius + 6, 32, 36);
+    ctx.strokeRect(-16, station.radius + 6, 32, 36);
+
+    // Main octagonal/circular hull
+    ctx.fillStyle = "#1e293b";
+    ctx.strokeStyle = "#64748b";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(0, 0, station.radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Inner core ring
+    ctx.strokeStyle = "#334155";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, station.radius * 0.55, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Docking port collar
+    ctx.fillStyle = "#0f172a";
+    ctx.strokeStyle = "#34d399";
+    ctx.lineWidth = 2.5;
+    ctx.fillRect(station.radius - 8, -18, 22, 36);
+    ctx.strokeRect(station.radius - 8, -18, 22, 36);
+
+    // Pulsing beacon
+    const pulse = 0.5 + 0.5 * Math.sin(timeSec * 5);
+    ctx.fillStyle = `rgba(52, 211, 153, ${0.4 + pulse * 0.6})`;
+    ctx.beginPath();
+    ctx.arc(station.portOffset, 0, 5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+
+    // Docking capture ring
+    ctx.strokeStyle = dockTimer > 0 ? "#34d399" : "rgba(52, 211, 153, 0.35)";
+    ctx.lineWidth = dockTimer > 0 ? 2.5 : 1.5;
+    ctx.beginPath();
+    ctx.arc(port.x, port.y, station.portRadius, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  function drawHazards() {
+    for (const h of hazards) {
+      ctx.save();
+      ctx.translate(h.x, h.y);
+      ctx.fillStyle = "#475569";
+      ctx.strokeStyle = "#94a3b8";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, h.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#334155";
+      ctx.beginPath();
+      ctx.arc(-h.r * 0.3, -h.r * 0.25, h.r * 0.28, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  function drawShip() {
+    if (!ship) return;
+    ctx.save();
+    ctx.translate(ship.x, ship.y);
+    ctx.rotate(ship.angle);
+
+    // Ship hull (sleek delta)
+    ctx.fillStyle = "#e2e8f0";
+    ctx.strokeStyle = "#38bdf8";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(16, 0);
+    ctx.lineTo(-12, -10);
+    ctx.lineTo(-7, 0);
+    ctx.lineTo(-12, 10);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Cockpit visor
+    ctx.fillStyle = "#0ea5e9";
+    ctx.beginPath();
+    ctx.moveTo(8, 0);
+    ctx.lineTo(0, -4);
+    ctx.lineTo(0, 4);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  function drawParticles() {
+    for (const p of particles) {
+      const alpha = Math.max(0, p.life / p.maxLife);
+      ctx.fillStyle = p.color;
+      ctx.globalAlpha = alpha;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function drawHUD() {
+    const def = LEVELS[currentLevelIdx];
+    const port = getPortPosition();
+    const dist = Math.round(Math.hypot(ship.x - port.x, ship.y - port.y));
+    const speed = Math.hypot(ship.vx, ship.vy);
+    const targetAngle = normalizeAngle(station.angle + Math.PI);
+    const angleErrDeg = Math.round((Math.abs(normalizeAngle(ship.angle - targetAngle)) * 180) / Math.PI);
+
+    // Top-left telemetry panel
+    ctx.fillStyle = "rgba(8, 15, 30, 0.78)";
+    ctx.strokeStyle = "rgba(56, 189, 248, 0.35)";
+    ctx.lineWidth = 1;
+    ctx.fillRect(14, 14, 250, 118);
+    ctx.strokeRect(14, 14, 250, 118);
+
+    ctx.fillStyle = "#66d9ff";
+    ctx.font = "bold 13px Consolas, monospace";
+    ctx.fillText(`LVL ${def.id}: ${def.name}`, 24, 34);
+
+    ctx.font = "12px Consolas, monospace";
+    ctx.fillStyle = speed <= MAX_SAFE_SPEED ? "#34d399" : "#fbbf24";
+    ctx.fillText(`SPEED : ${speed.toFixed(1)} px/s (<= ${MAX_SAFE_SPEED})`, 24, 56);
+
+    ctx.fillStyle = angleErrDeg <= 12 ? "#34d399" : "#fbbf24";
+    ctx.fillText(`ANGLE : ${angleErrDeg}° err (<= 12°)`, 24, 76);
+
+    ctx.fillStyle = "#cbd5e1";
+    ctx.fillText(`DIST  : ${dist} m`, 24, 96);
+
+    // Fuel bar
+    const fuelPct = ship.fuel / ship.maxFuel;
+    ctx.fillStyle = "#94a3b8";
+    ctx.fillText("FUEL", 24, 118);
+    ctx.fillStyle = "#1e293b";
+    ctx.fillRect(68, 108, 180, 10);
+    ctx.fillStyle = fuelPct > 0.25 ? "#38bdf8" : "#ef4444";
+    ctx.fillRect(68, 108, 180 * fuelPct, 10);
+
+    // Top-right score & time
+    ctx.fillStyle = "rgba(8, 15, 30, 0.78)";
+    ctx.strokeStyle = "rgba(56, 189, 248, 0.35)";
+    ctx.fillRect(W - 194, 14, 180, 62);
+    ctx.strokeRect(W - 194, 14, 180, 62);
+
+    ctx.fillStyle = "#e2ecff";
+    ctx.font = "bold 13px Consolas, monospace";
+    ctx.fillText(`SCORE: ${totalScore}`, W - 182, 36);
+    ctx.font = "12px Consolas, monospace";
+    ctx.fillStyle = "#94a3b8";
+    ctx.fillText(`TIME : ${levelTime.toFixed(1)}s`, W - 182, 58);
+
+    // Docking lock progress bar
+    if (dockTimer > 0) {
+      const pct = Math.min(1, dockTimer / DOCK_HOLD_TIME);
+      ctx.fillStyle = "rgba(16, 185, 129, 0.9)";
+      ctx.font = "bold 14px Consolas, monospace";
+      ctx.textAlign = "center";
+      ctx.fillText("DOCKING LOCK ENGAGED...", W / 2, 42);
+      ctx.fillStyle = "#064e3b";
+      ctx.fillRect(W / 2 - 110, 52, 220, 10);
+      ctx.fillStyle = "#34d399";
+      ctx.fillRect(W / 2 - 110, 52, 220 * pct, 10);
+      ctx.textAlign = "left";
+    }
+  }
+
+  function drawOverlay(title, lines, promptText, accent = "#38bdf8") {
+    ctx.fillStyle = "rgba(4, 8, 18, 0.82)";
+    ctx.fillRect(0, 0, W, H);
+
+    const boxW = 560;
+    const boxH = 310;
+    const bx = (W - boxW) / 2;
+    const by = (H - boxH) / 2;
+
+    ctx.fillStyle = "#0b1324";
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 2;
+    ctx.fillRect(bx, by, boxW, boxH);
+    ctx.strokeRect(bx, by, boxW, boxH);
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = accent;
+    ctx.font = "bold 26px Consolas, monospace";
+    ctx.fillText(title, W / 2, by + 54);
+
+    ctx.fillStyle = "#cbd5e1";
+    ctx.font = "14px Consolas, monospace";
+    lines.forEach((line, i) => {
+      ctx.fillText(line, W / 2, by + 102 + i * 26);
+    });
+
+    ctx.fillStyle = "#f8fafc";
+    ctx.font = "bold 15px Consolas, monospace";
+    ctx.fillText(promptText, W / 2, by + boxH - 34);
+    ctx.textAlign = "left";
+  }
+
+  function render(now) {
+    const timeSec = now * 0.001;
+    drawBackground(timeSec);
+
+    if (gameState === STATE.MENU) {
+      drawOverlay(
+        "G0694: ORBITAL DOCKING",
+        [
+          "Pilot your spacecraft to the designated orbital station.",
+          "Match velocity (<= 28 px/s) and docking angle (<= 12°).",
+          "Avoid station hulls and drifting orbital debris.",
+          `High Score: ${highScore}`
+        ],
+        "Press ENTER or SPACE to Launch",
+        "#38bdf8"
+      );
+      return;
+    }
+
+    drawStation(timeSec);
+    drawHazards();
+    drawParticles();
+    drawShip();
+    drawHUD();
+
+    if (gameState === STATE.LEVEL_COMPLETE && lastLevelBreakdown) {
+      const b = lastLevelBreakdown;
+      drawOverlay(
+        "DOCKING SUCCESSFUL",
+        [
+          `Sector: ${b.levelName}`,
+          `Base: +${b.base}  |  Fuel: +${b.fuelBonus}`,
+          `Precision: +${b.precisionBonus}  |  Time: +${b.timeBonus}`,
+          `Level Score: ${b.levelScore}  |  Total: ${totalScore}`
+        ],
+        currentLevelIdx + 1 < LEVELS.length
+          ? "Press ENTER or SPACE for Level 2"
+          : "Press ENTER or SPACE to Continue",
+        "#34d399"
+      );
+    } else if (gameState === STATE.GAME_OVER) {
+      drawOverlay(
+        "MISSION FAILED",
+        [failReason, `Total Score: ${totalScore}  |  High Score: ${highScore}`],
+        "Press ENTER or SPACE to Retry",
+        "#ef4444"
+      );
+    } else if (gameState === STATE.VICTORY) {
+      drawOverlay(
+        "ALL STATIONS DOCKED!",
+        [
+          "You completed both orbital docking missions.",
+          `Final Score: ${totalScore}`,
+          `High Score: ${highScore}`
+        ],
+        "Press ENTER or SPACE to Play Again",
+        "#fbbf24"
+      );
+    }
+  }
+
+  let lastTime = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+    update(dt);
+    render(now);
+    requestAnimationFrame(loop);
+  }
+
+  requestAnimationFrame(loop);
+})();
