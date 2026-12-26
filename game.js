@@ -305,6 +305,19 @@
     };
   }
 
+  // Transform ship into station-local space to check rotated solar panel / boom OBBs
+  function shipHitsStationRect(rx, ry, rw, rh) {
+    const dx = ship.x - station.x;
+    const dy = ship.y - station.y;
+    const cos = Math.cos(-station.angle);
+    const sin = Math.sin(-station.angle);
+    const lx = dx * cos - dy * sin;
+    const ly = dx * sin + dy * cos;
+    const closestX = Math.max(rx, Math.min(lx, rx + rw));
+    const closestY = Math.max(ry, Math.min(ly, ry + rh));
+    return Math.hypot(lx - closestX, ly - closestY) < SHIP_RADIUS - 2;
+  }
+
   function triggerGameOver(reason) {
     failReason = reason;
     gameState = STATE.GAME_OVER;
@@ -561,6 +574,15 @@
       dockFeedback = "";
       if (distToStation < station.radius + SHIP_RADIUS - 3) {
         triggerGameOver("Collided with station hull.");
+        return;
+      }
+      // Check solar panels & Level 2 structural boom
+      if (
+        shipHitsStationRect(-16, -station.radius - 42, 32, 36) ||
+        shipHitsStationRect(-16, station.radius + 6, 32, 36) ||
+        (currentLevelIdx === 1 && shipHitsStationRect(-station.radius - 30, -14, 30, 28))
+      ) {
+        triggerGameOver("Collided with station solar array.");
         return;
       }
     }
