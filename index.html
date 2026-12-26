@@ -3,32 +3,60 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>G0694: Orbital Docking</title>
+  <title>Fire Truck Run</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
   <div class="game-shell">
-    <header class="top-bar">
+    <header class="hud-bar">
       <div class="brand">
-        <span class="badge">G0694</span>
-        <h1>ORBITAL DOCKING</h1>
+        <span class="logo-icon" aria-hidden="true">🚒</span>
+        <h1>FIRE TRUCK RUN</h1>
       </div>
-      <div class="controls-hint">
-        <span><kbd>W</kbd>/<kbd>↑</kbd> Thrust</span>
-        <span><kbd>S</kbd>/<kbd>↓</kbd> Retro</span>
-        <span><kbd>A</kbd><kbd>D</kbd>/<kbd>←</kbd><kbd>→</kbd> Rotate</span>
-        <span><kbd>SPACE</kbd> Brake</span>
-        <span><kbd>P</kbd> Pause</span>
-        <span><kbd>R</kbd> Restart</span>
-        <button id="pause-btn" class="mute-btn" type="button" title="Pause / Resume">⏸</button>
-        <button id="restart-btn" class="mute-btn" type="button" title="Restart Level">↻</button>
-        <button id="mute-btn" class="mute-btn" type="button" title="Toggle Sound">🔊</button>
+
+      <div class="hud-stats">
+        <div class="stat-pill">
+          <span class="stat-label">SCORE</span>
+          <span id="hud-score" class="stat-value">0</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">SPEED</span>
+          <span id="hud-speed" class="stat-value">0 mph</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">SIREN BOOST</span>
+          <div class="meter-track">
+            <div id="hud-boost" class="meter-fill"></div>
+          </div>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">LIVES</span>
+          <span id="hud-lives" class="stat-value">❤️❤️❤️</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">BEST</span>
+          <span id="hud-best" class="stat-value">0</span>
+        </div>
+      </div>
+
+      <div class="hud-actions">
+        <button id="pause-btn" class="action-btn" type="button" title="Pause / Resume (P)">⏸</button>
+        <button id="restart-btn" class="action-btn" type="button" title="Restart (R)">↻</button>
+        <button id="mute-btn" class="action-btn" type="button" title="Toggle Sound (M)">🔊</button>
       </div>
     </header>
 
     <main class="canvas-wrap">
-      <canvas id="gameCanvas" width="1000" height="640"></canvas>
+      <canvas id="gameCanvas" width="960" height="600"></canvas>
     </main>
+
+    <footer class="controls-bar">
+      <span><kbd>A</kbd><kbd>D</kbd> or <kbd>←</kbd><kbd>→</kbd> Steer</span>
+      <span><kbd>W</kbd><kbd>S</kbd> or <kbd>↑</kbd><kbd>↓</kbd> Speed</span>
+      <span><kbd>SPACE</kbd> Siren Boost</span>
+      <span><kbd>P</kbd> Pause</span>
+      <span><kbd>R</kbd> Restart</span>
+    </footer>
   </div>
 
   <script src="game.js"></script>
