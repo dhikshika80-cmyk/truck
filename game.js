@@ -837,6 +837,11 @@
     const shipDeg = Math.round(((ship.angle * 180) / Math.PI + 360) % 360);
     const targetDeg = Math.round(((targetAngle * 180) / Math.PI + 360) % 360);
     const isAligned = angleErrDeg <= 12;
+    const alignState = isAligned
+      ? { label: "ALIGNED", color: "#34d399" }
+      : angleErrDeg <= 30
+        ? { label: "MINOR MISALIGN", color: "#fbbf24" }
+        : { label: "MISALIGNED", color: "#f87171" };
 
     // Top-left telemetry panel
     ctx.fillStyle = "rgba(8, 15, 30, 0.78)";
@@ -854,11 +859,9 @@
     ctx.fillText(`VEL   : ${speed.toFixed(1)}  TARGET: ${stationSpeed.toFixed(1)} px/s`, 24, 56);
     ctx.fillText(`DELTA : ${relSpeed.toFixed(1)} px/s [${velState.label}]`, 24, 76);
 
-    ctx.fillStyle = isAligned ? "#34d399" : "#fbbf24";
+    ctx.fillStyle = alignState.color;
     ctx.fillText(`ANGLE : ${shipDeg}°  TARGET: ${targetDeg}°`, 24, 96);
-
-    ctx.fillStyle = isAligned ? "#34d399" : "#f87171";
-    ctx.fillText(`ALIGN : ${isAligned ? "ALIGNED" : "MISALIGNED"} (${angleErrDeg}° err)`, 24, 116);
+    ctx.fillText(`ALIGN : ${alignState.label} (${angleErrDeg}° err)`, 24, 116);
 
     ctx.fillStyle = "#cbd5e1";
     ctx.fillText(`DIST  : ${dist} m`, 24, 136);
