@@ -513,13 +513,14 @@
     const distToPort = Math.hypot(ship.x - port.x, ship.y - port.y);
     const distToStation = Math.hypot(ship.x - station.x, ship.y - station.y);
     const speed = Math.hypot(ship.vx, ship.vy);
+    const relSpeed = Math.hypot(ship.vx - (station.vx || 0), ship.vy - (station.vy || 0));
 
     // Ship nose should face INTO the port (opposite of station.angle)
     const targetAngle = normalizeAngle(station.angle + Math.PI);
     const angleErr = Math.abs(normalizeAngle(ship.angle - targetAngle));
 
     if (distToPort <= station.portRadius) {
-      const speedOk = speed <= MAX_SAFE_SPEED;
+      const speedOk = relSpeed <= MAX_SAFE_SPEED;
       const angleOk = angleErr <= MAX_SAFE_ANGLE;
       const rotOk = Math.abs(ship.angVel) <= MAX_SAFE_ANG_VEL;
 
@@ -533,13 +534,13 @@
       } else {
         dockTimer = 0;
         if (!speedOk) {
-          dockFeedback = `SLOW DOWN! (${speed.toFixed(1)} > ${MAX_SAFE_SPEED} px/s)`;
+          dockFeedback = `SLOW DOWN! (${relSpeed.toFixed(1)} > ${MAX_SAFE_SPEED} px/s)`;
         } else if (!angleOk) {
           dockFeedback = `ALIGN ANGLE! (${Math.round((angleErr * 180) / Math.PI)}° > 12°)`;
         } else {
           dockFeedback = "STABILIZE ROTATION!";
         }
-        if (speed > MAX_SAFE_SPEED * 1.85) {
+        if (relSpeed > MAX_SAFE_SPEED * 1.85) {
           triggerGameOver("Hard impact at docking port! Approach slower.");
           return;
         }
