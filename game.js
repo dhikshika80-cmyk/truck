@@ -2,6 +2,8 @@
   const canvas = document.getElementById("gameCanvas");
   const ctx = canvas.getContext("2d");
   const muteBtn = document.getElementById("mute-btn");
+  const pauseBtn = document.getElementById("pause-btn");
+  const restartBtn = document.getElementById("restart-btn");
 
   const W = canvas.width;
   const H = canvas.height;
@@ -10,6 +12,7 @@
   const STATE = {
     MENU: "MENU",
     PLAYING: "PLAYING",
+    PAUSED: "PAUSED",
     LEVEL_COMPLETE: "LEVEL_COMPLETE",
     GAME_OVER: "GAME_OVER",
     VICTORY: "VICTORY"
@@ -90,6 +93,34 @@
   }
 
   const sfx = new SoundFX();
+  function togglePause() {
+    if (gameState === STATE.PLAYING) {
+      gameState = STATE.PAUSED;
+      pauseBtn.textContent = "▶";
+    } else if (gameState === STATE.PAUSED) {
+      gameState = STATE.PLAYING;
+      pauseBtn.textContent = "⏸";
+    }
+  }
+
+  function restartCurrentLevel() {
+    if (gameState === STATE.MENU) return;
+    totalScore = levelStartScore;
+    loadLevel(currentLevelIdx);
+    gameState = STATE.PLAYING;
+    pauseBtn.textContent = "⏸";
+  }
+
+  pauseBtn.addEventListener("click", () => {
+    sfx.init();
+    togglePause();
+  });
+
+  restartBtn.addEventListener("click", () => {
+    sfx.init();
+    restartCurrentLevel();
+  });
+
   muteBtn.addEventListener("click", () => {
     sfx.init();
     sfx.toggleMute();
@@ -176,15 +207,21 @@
     keys[e.code] = true;
     sfx.init();
 
-    if (e.code === "KeyR" && gameState === STATE.PLAYING) {
-      loadLevel(currentLevelIdx);
+    if (e.code === "KeyR" && gameState !== STATE.MENU) {
+      restartCurrentLevel();
+    } else if (e.code === "KeyP" || e.code === "Escape") {
+      togglePause();
     } else if (e.code === "Enter" || e.code === "Space") {
-      if (gameState === STATE.MENU) {
+      if (gameState === STATE.PAUSED) {
+        togglePause();
+      } else if (gameState === STATE.MENU) {
         totalScore = 0;
+        levelStartScore = 0;
         loadLevel(0);
         gameState = STATE.PLAYING;
       } else if (gameState === STATE.LEVEL_COMPLETE) {
         if (currentLevelIdx + 1 < LEVELS.length) {
+          levelStartScore = totalScore;
           loadLevel(currentLevelIdx + 1);
           gameState = STATE.PLAYING;
         } else {
@@ -192,6 +229,7 @@
         }
       } else if (gameState === STATE.GAME_OVER || gameState === STATE.VICTORY) {
         totalScore = 0;
+        levelStartScore = 0;
         loadLevel(0);
         gameState = STATE.PLAYING;
       }
@@ -212,12 +250,16 @@
     const b = activeButtonRect;
     if (mx >= b.x && mx <= b.x + b.w && my >= b.y && my <= b.y + b.h) {
       sfx.init();
-      if (gameState === STATE.MENU) {
+      if (gameState === STATE.PAUSED) {
+        togglePause();
+      } else if (gameState === STATE.MENU) {
         totalScore = 0;
+        levelStartScore = 0;
         loadLevel(0);
         gameState = STATE.PLAYING;
       } else if (gameState === STATE.LEVEL_COMPLETE) {
         if (currentLevelIdx + 1 < LEVELS.length) {
+          levelStartScore = totalScore;
           loadLevel(currentLevelIdx + 1);
           gameState = STATE.PLAYING;
         } else {
@@ -225,6 +267,7 @@
         }
       } else if (gameState === STATE.GAME_OVER || gameState === STATE.VICTORY) {
         totalScore = 0;
+        levelStartScore = 0;
         loadLevel(0);
         gameState = STATE.PLAYING;
       }
@@ -235,6 +278,7 @@
   let gameState = STATE.MENU;
   let currentLevelIdx = 0;
   let totalScore = 0;
+  let levelStartScore = 0;
   let highScore = Number(localStorage.getItem(HIGH_SCORE_KEY) || 0);
   let levelTime = 0;
   let timeRemaining = null;
@@ -1133,7 +1177,17 @@
     drawShip();
     drawHUD();
 
-    if (gameState === STATE.LEVEL_COMPLETE && lastLevelBreakdown) {
+    if (gameState === STATE.PAUSED) {
+      drawOverlay(
+        "SIMULATION PAUSED",
+        [
+          `Level ${currentLevelIdx + 1}: ${LEVELS[currentLevelIdx].name}`,
+          `Current Score: ${totalScore}`
+        ],
+        "Press ENTER or SPACE to Resume",
+        "#38bdf8"
+      );
+    } else if (gameState === STATE.LEVEL_COMPLETE && lastLevelBreakdown) {
       const b = lastLevelBreakdown;
       drawOverlay(
         "DOCKING SUCCESSFUL",
