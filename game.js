@@ -972,12 +972,14 @@
         ? { label: "MINOR MISALIGN", color: "#fbbf24" }
         : { label: "MISALIGNED", color: "#f87171" };
 
+    const isReady = relSpeed <= MAX_SAFE_SPEED && isAligned && Math.abs(ship.angVel) <= MAX_SAFE_ANG_VEL;
+
     // Top-left telemetry panel
     ctx.fillStyle = "rgba(8, 15, 30, 0.78)";
     ctx.strokeStyle = "rgba(56, 189, 248, 0.35)";
     ctx.lineWidth = 1;
-    ctx.fillRect(14, 14, 290, 158);
-    ctx.strokeRect(14, 14, 290, 158);
+    ctx.fillRect(14, 14, 290, 178);
+    ctx.strokeRect(14, 14, 290, 178);
 
     ctx.fillStyle = "#66d9ff";
     ctx.font = "bold 13px Consolas, monospace";
@@ -995,14 +997,17 @@
     ctx.fillStyle = "#cbd5e1";
     ctx.fillText(`DIST  : ${dist} m`, 24, 136);
 
+    ctx.fillStyle = isReady ? "#34d399" : "#fbbf24";
+    ctx.fillText(`STATUS: ${isReady ? "READY TO DOCK" : "ADJUSTING"}`, 24, 156);
+
     // Fuel bar
     const fuelPct = ship.fuel / ship.maxFuel;
     ctx.fillStyle = "#94a3b8";
-    ctx.fillText("FUEL", 24, 158);
+    ctx.fillText("FUEL", 24, 178);
     ctx.fillStyle = "#1e293b";
-    ctx.fillRect(68, 148, 220, 10);
+    ctx.fillRect(68, 168, 220, 10);
     ctx.fillStyle = fuelPct > 0.25 ? "#38bdf8" : "#ef4444";
-    ctx.fillRect(68, 148, 220 * fuelPct, 10);
+    ctx.fillRect(68, 168, 220 * fuelPct, 10);
 
     // Top-right score & time
     ctx.fillStyle = "rgba(8, 15, 30, 0.78)";
