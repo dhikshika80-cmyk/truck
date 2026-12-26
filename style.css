@@ -1,0 +1,109 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background: radial-gradient(circle at 50% 20%, #0d1628 0%, #050811 70%, #020307 100%);
+  color: #e2ecff;
+  font-family: "Consolas", "Courier New", monospace;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.game-shell {
+  width: 100%;
+  max-width: 1040px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.top-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  background: rgba(12, 20, 38, 0.85);
+  border: 1px solid rgba(86, 168, 255, 0.25);
+  border-radius: 8px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.badge {
+  background: #133b66;
+  color: #66d9ff;
+  border: 1px solid #38bdf8;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.brand h1 {
+  font-size: 1.05rem;
+  letter-spacing: 0.14em;
+  color: #f0f6ff;
+}
+
+.controls-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  font-size: 0.8rem;
+  color: #9cb4d8;
+}
+
+kbd {
+  background: #17233b;
+  border: 1px solid #344c75;
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  padding: 1px 5px;
+  color: #e2ecff;
+  font-family: inherit;
+  font-size: 0.75rem;
+}
+
+.mute-btn {
+  background: #17233b;
+  border: 1px solid #344c75;
+  color: #e2ecff;
+  border-radius: 4px;
+  padding: 3px 8px;
+  cursor: pointer;
+  font-size: 0.85rem;
+}
+
+.mute-btn:hover {
+  border-color: #66d9ff;
+}
+
+.canvas-wrap {
+  position: relative;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid rgba(86, 168, 255, 0.35);
+  box-shadow: 0 0 40px rgba(0, 140, 255, 0.12);
+  background: #03060d;
+}
+
+canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1000 / 640;
+}

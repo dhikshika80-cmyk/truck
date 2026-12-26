@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>G0694: Orbital Docking</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="game-shell">
+    <header class="top-bar">
+      <div class="brand">
+        <span class="badge">G0694</span>
+        <h1>ORBITAL DOCKING</h1>
+      </div>
+      <div class="controls-hint">
+        <span><kbd>W</kbd>/<kbd>↑</kbd> Thrust</span>
+        <span><kbd>S</kbd>/<kbd>↓</kbd> Retro</span>
+        <span><kbd>A</kbd><kbd>D</kbd>/<kbd>←</kbd><kbd>→</kbd> Rotate</span>
+        <span><kbd>SPACE</kbd> Brake</span>
+        <span><kbd>R</kbd> Restart</span>
+        <button id="mute-btn" class="mute-btn" type="button" title="Toggle Sound">🔊</button>
+      </div>
+    </header>
+
+    <main class="canvas-wrap">
+      <canvas id="gameCanvas" width="1000" height="640"></canvas>
+    </main>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
