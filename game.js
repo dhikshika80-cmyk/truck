@@ -142,13 +142,24 @@
     }
   ];
 
-  // Starfield
-  const stars = Array.from({ length: 140 }, () => ({
+  // Starfield & atmospheric space dust
+  const stars = Array.from({ length: 180 }, () => ({
     x: Math.random() * W,
     y: Math.random() * H,
-    r: Math.random() * 1.6 + 0.4,
+    r: Math.random() * 1.7 + 0.3,
     alpha: Math.random() * 0.65 + 0.25,
-    twinkle: Math.random() * 2 + 0.5
+    twinkle: Math.random() * 2.2 + 0.5,
+    drift: Math.random() * 4 + 1,
+    tint: Math.random() < 0.2 ? "#a5f3fc" : Math.random() < 0.35 ? "#c4b5fd" : "#e0f2fe"
+  }));
+
+  const spaceDust = Array.from({ length: 35 }, () => ({
+    x: Math.random() * W,
+    y: Math.random() * H,
+    r: Math.random() * 2.2 + 0.8,
+    vx: -(Math.random() * 6 + 2),
+    vy: (Math.random() - 0.5) * 2,
+    alpha: Math.random() * 0.22 + 0.06
   }));
 
   // Input state
@@ -449,22 +460,101 @@
   }
 
   function drawBackground(timeSec) {
-    ctx.fillStyle = "#040812";
+    // Deep navy and black space gradient
+    const sky = ctx.createLinearGradient(0, 0, W, H);
+    sky.addColorStop(0, "#030712");
+    sky.addColorStop(0.5, "#060d1f");
+    sky.addColorStop(1, "#02040a");
+    ctx.fillStyle = sky;
     ctx.fillRect(0, 0, W, H);
 
-    // Subtle nebula glow
-    const grad = ctx.createRadialGradient(W * 0.72, H * 0.35, 30, W * 0.72, H * 0.35, 380);
-    grad.addColorStop(0, "rgba(30, 90, 180, 0.16)");
-    grad.addColorStop(1, "rgba(4, 8, 18, 0)");
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, W, H);
+    // Atmospheric nebula clouds (blue, purple, cyan)
+    const nebulae = [
+      { x: W * 0.22, y: H * 0.28, r: 320, c0: "rgba(109, 40, 217, 0.16)", c1: "rgba(109, 40, 217, 0)" },
+      { x: W * 0.74, y: H * 0.34, r: 380, c0: "rgba(14, 165, 233, 0.15)", c1: "rgba(14, 165, 233, 0)" },
+      { x: W * 0.52, y: H * 0.78, r: 300, c0: "rgba(34, 211, 238, 0.10)", c1: "rgba(34, 211, 238, 0)" }
+    ];
+    for (const n of nebulae) {
+      const grad = ctx.createRadialGradient(n.x, n.y, 20, n.x, n.y, n.r);
+      grad.addColorStop(0, n.c0);
+      grad.addColorStop(1, n.c1);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, W, H);
+    }
 
-    // Stars
+    // Animated twinkling & gently drifting stars
     for (const s of stars) {
-      const a = s.alpha * (0.75 + 0.25 * Math.sin(timeSec * s.twinkle + s.x));
-      ctx.fillStyle = `rgba(215, 232, 255, ${a.toFixed(2)})`;
+      const sx = (s.x - timeSec * s.drift + W * 10) % W;
+      const a = s.alpha * (0.65 + 0.35 * Math.sin(timeSec * s.twinkle + s.x));
+      ctx.fillStyle = s.tint;
+      ctx.globalAlpha = a;
       ctx.beginPath();
-      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      ctx.arc(sx, s.y, s.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // Distant ringed planet (bottom-left)
+    ctx.save();
+    const px = 145;
+    const py = H - 115;
+    const pr = 64;
+
+    // Planet atmospheric rim glow
+    const pGlow = ctx.createRadialGradient(px, py, pr * 0.7, px, py, pr * 1.65);
+    pGlow.addColorStop(0, "rgba(56, 189, 248, 0.22)");
+    pGlow.addColorStop(0.6, "rgba(139, 92, 246, 0.08)");
+    pGlow.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = pGlow;
+    ctx.beginPath();
+    ctx.arc(px, py, pr * 1.65, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Planet body
+    const pBody = ctx.createLinearGradient(px - pr, py - pr, px + pr, py + pr);
+    pBody.addColorStop(0, "#1e3a8a");
+    pBody.addColorStop(0.55, "#312e81");
+    pBody.addColorStop(1, "#090d1a");
+    ctx.fillStyle = pBody;
+    ctx.beginPath();
+    ctx.arc(px, py, pr, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Planet rings
+    ctx.translate(px, py);
+    ctx.rotate(-0.32);
+    ctx.strokeStyle = "rgba(103, 232, 249, 0.32)";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, pr * 1.85, pr * 0.42, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = "rgba(167, 139, 250, 0.22)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, pr * 1.55, pr * 0.33, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+
+    // Distant small cyan-purple moon (top-right)
+    const mx = W - 135;
+    const my = 110;
+    const mr = 22;
+    const mGrad = ctx.createLinearGradient(mx - mr, my - mr, mx + mr, my + mr);
+    mGrad.addColorStop(0, "#38bdf8");
+    mGrad.addColorStop(0.5, "#6366f1");
+    mGrad.addColorStop(1, "#0f172a");
+    ctx.fillStyle = mGrad;
+    ctx.beginPath();
+    ctx.arc(mx, my, mr, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Atmospheric drifting space dust
+    for (const d of spaceDust) {
+      const dx = (d.x + timeSec * d.vx + W * 20) % W;
+      const dy = (d.y + timeSec * d.vy + H * 20) % H;
+      ctx.fillStyle = `rgba(165, 243, 252, ${d.alpha})`;
+      ctx.beginPath();
+      ctx.arc(dx, dy, d.r, 0, Math.PI * 2);
       ctx.fill();
     }
   }
