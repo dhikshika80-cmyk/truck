@@ -21,6 +21,7 @@
   const RETRO_THRUST = 85;       // px/s^2
   const ROT_ACCEL = 4.2;         // rad/s^2
   const ROT_DAMPING = 2.6;       // angular damping when not rotating
+  const LINEAR_DRAG = 0.08;      // subtle space-drag for gradual deceleration
   const BRAKE_DAMPING = 2.8;     // RCS brake damping
   const MAX_SAFE_SPEED = 28;     // px/s
   const MAX_SAFE_ANGLE = 0.22;   // ~12.6 degrees
@@ -220,7 +221,10 @@
       y: def.shipStart.y,
       vx: def.shipStart.vx,
       vy: def.shipStart.vy,
+      ax: 0,
+      ay: 0,
       angle: def.shipStart.angle,
+      moveDir: Math.atan2(def.shipStart.vy, def.shipStart.vx),
       angVel: 0,
       fuel: def.shipStart.fuel,
       maxFuel: def.shipStart.fuel
@@ -340,6 +344,10 @@
     const rotRight = keys["KeyD"] || keys["ArrowRight"];
     const brake = keys["Space"];
 
+    // Reset instantaneous acceleration each frame
+    ship.ax = 0;
+    ship.ay = 0;
+
     if (ship.fuel > 0) {
       if (rotLeft) {
         ship.angVel -= ROT_ACCEL * dt;
@@ -350,8 +358,8 @@
         ship.fuel = Math.max(0, ship.fuel - 3.5 * dt);
       }
       if (thrustForward) {
-        ship.vx += Math.cos(ship.angle) * MAIN_THRUST * dt;
-        ship.vy += Math.sin(ship.angle) * MAIN_THRUST * dt;
+        ship.ax += Math.cos(ship.angle) * MAIN_THRUST;
+        ship.ay += Math.sin(ship.angle) * MAIN_THRUST;
         ship.fuel = Math.max(0, ship.fuel - 9.5 * dt);
         sfx.thrust();
         const exhaustX = ship.x - Math.cos(ship.angle) * 14;
@@ -368,8 +376,8 @@
         );
       }
       if (thrustRetro) {
-        ship.vx -= Math.cos(ship.angle) * RETRO_THRUST * dt;
-        ship.vy -= Math.sin(ship.angle) * RETRO_THRUST * dt;
+        ship.ax -= Math.cos(ship.angle) * RETRO_THRUST;
+        ship.ay -= Math.sin(ship.angle) * RETRO_THRUST;
         ship.fuel = Math.max(0, ship.fuel - 6.0 * dt);
         sfx.thrust();
         const noseX = ship.x + Math.cos(ship.angle) * 13;
@@ -397,8 +405,23 @@
       }
     }
 
+    // Apply acceleration to velocity
+    ship.vx += ship.ax * dt;
+    ship.vy += ship.ay * dt;
+
+    // Gradual inertia-based deceleration when coasting
+    if (!thrustForward && !thrustRetro) {
+      ship.vx -= ship.vx * LINEAR_DRAG * dt;
+      ship.vy -= ship.vy * LINEAR_DRAG * dt;
+    }
+
     if (!rotLeft && !rotRight) {
       ship.angVel -= ship.angVel * ROT_DAMPING * dt;
+    }
+
+    // Update movement direction from velocity vector
+    if (Math.hypot(ship.vx, ship.vy) > 0.5) {
+      ship.moveDir = Math.atan2(ship.vy, ship.vx);
     }
 
     // Integrate ship motion
