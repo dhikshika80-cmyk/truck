@@ -825,13 +825,16 @@
     const speed = Math.hypot(ship.vx, ship.vy);
     const targetAngle = normalizeAngle(station.angle + Math.PI);
     const angleErrDeg = Math.round((Math.abs(normalizeAngle(ship.angle - targetAngle)) * 180) / Math.PI);
+    const shipDeg = Math.round(((ship.angle * 180) / Math.PI + 360) % 360);
+    const targetDeg = Math.round(((targetAngle * 180) / Math.PI + 360) % 360);
+    const isAligned = angleErrDeg <= 12;
 
     // Top-left telemetry panel
     ctx.fillStyle = "rgba(8, 15, 30, 0.78)";
     ctx.strokeStyle = "rgba(56, 189, 248, 0.35)";
     ctx.lineWidth = 1;
-    ctx.fillRect(14, 14, 250, 118);
-    ctx.strokeRect(14, 14, 250, 118);
+    ctx.fillRect(14, 14, 275, 138);
+    ctx.strokeRect(14, 14, 275, 138);
 
     ctx.fillStyle = "#66d9ff";
     ctx.font = "bold 13px Consolas, monospace";
@@ -841,20 +844,23 @@
     ctx.fillStyle = speed <= MAX_SAFE_SPEED ? "#34d399" : "#fbbf24";
     ctx.fillText(`SPEED : ${speed.toFixed(1)} px/s (<= ${MAX_SAFE_SPEED})`, 24, 56);
 
-    ctx.fillStyle = angleErrDeg <= 12 ? "#34d399" : "#fbbf24";
-    ctx.fillText(`ANGLE : ${angleErrDeg}° err (<= 12°)`, 24, 76);
+    ctx.fillStyle = isAligned ? "#34d399" : "#fbbf24";
+    ctx.fillText(`ANGLE : ${shipDeg}°  TARGET: ${targetDeg}°`, 24, 76);
+
+    ctx.fillStyle = isAligned ? "#34d399" : "#f87171";
+    ctx.fillText(`ALIGN : ${isAligned ? "ALIGNED" : "MISALIGNED"} (${angleErrDeg}° err)`, 24, 96);
 
     ctx.fillStyle = "#cbd5e1";
-    ctx.fillText(`DIST  : ${dist} m`, 24, 96);
+    ctx.fillText(`DIST  : ${dist} m`, 24, 116);
 
     // Fuel bar
     const fuelPct = ship.fuel / ship.maxFuel;
     ctx.fillStyle = "#94a3b8";
-    ctx.fillText("FUEL", 24, 118);
+    ctx.fillText("FUEL", 24, 138);
     ctx.fillStyle = "#1e293b";
-    ctx.fillRect(68, 108, 180, 10);
+    ctx.fillRect(68, 128, 205, 10);
     ctx.fillStyle = fuelPct > 0.25 ? "#38bdf8" : "#ef4444";
-    ctx.fillRect(68, 108, 180 * fuelPct, 10);
+    ctx.fillRect(68, 128, 205 * fuelPct, 10);
 
     // Top-right score & time
     ctx.fillStyle = "rgba(8, 15, 30, 0.78)";
